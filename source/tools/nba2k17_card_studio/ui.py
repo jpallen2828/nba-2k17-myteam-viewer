@@ -169,11 +169,6 @@ class StudioWindow(QMainWindow):
     def create_ui(self):
         build_layout(self)
 
-    def change_logo_category(self):
-        if self.updating:return
-        fill_logos(self)
-        self.change('team_logo','')
-
     def sync_transform(self):
         self.updating=True
         for widget,key in [(self.x,'portrait_x'),(self.y,'portrait_y')]:
@@ -200,7 +195,6 @@ class StudioWindow(QMainWindow):
         self.player_name.setText(' '.join(x for x in (s['first_name'],s['last_name']) if x))
         self.jersey.setText(s['jersey_number'])
         logo=next((r for r in self.assets['logos'] if s['team_logo']==r['id'] or s['team_logo'] in r['aliases']),None)
-        self.logo_category.setCurrentText('Current')
         # Do not erase a saved, now-hidden logo or falsely show "No team logo".
         # The placeholder is not an extra selectable logo; replacing it is an
         # explicit user edit and Undo can still restore the original artwork.

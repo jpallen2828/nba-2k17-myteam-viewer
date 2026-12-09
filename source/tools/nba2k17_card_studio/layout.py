@@ -25,13 +25,22 @@ def native_layer(image):
     return image.transform(CANVAS,Image.Transform.AFFINE,(1/sx,0,-dx/sx,0,1/sy,-dy/sy),Image.Resampling.BICUBIC)
 
 
-def team_layer(path):
+def team_layer(path, *, fit=False):
     """Crop the native square logo into the panel, retaining circular proportions.
 
     The game's UVs clip a square logo; stretching its corners to the panel would
     distort it. Registration against Curry gives 234.5px at (439.8,450.3).
     """
     logo=Image.open(path).convert('RGBA')
+    if fit:
+        # Keep the complete supplied emblem inside the sloped team panel.
+        bounds=logo.getbbox()
+        if bounds:
+            logo=logo.crop(bounds)
+            logo.thumbnail((130,125),Image.Resampling.LANCZOS)
+            image=Image.new('RGBA',CANVAS)
+            image.alpha_composite(logo,(493+(130-logo.width)//2,512+(125-logo.height)//2))
+            return clip_layer(image,TEAM_PANEL)
     if logo.width!=logo.height:
         square=Image.new('RGBA',(max(logo.size),max(logo.size)))
         square.alpha_composite(logo,((square.width-logo.width)//2,(square.height-logo.height)//2));logo=square

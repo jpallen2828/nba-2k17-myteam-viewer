@@ -52,7 +52,7 @@ def render_card(pack:Path,spec:dict,*,return_layers=False):
     logo_id=spec.get('team_logo','logo029')
     logo=next((r for r in assets['logos'] if logo_id==r['id'] or logo_id in r['aliases']),None)
     if logo_id and not logo:raise ValueError('Unknown team logo: '+str(logo_id))
-    if logo:add('team_logo',team_layer(pack/logo['file']))
+    if logo:add('team_logo',team_layer(pack/logo['file'],fit=logo['id'] in {'fiba-user-supplied','aba-user-supplied'}))
     # Keep only the native position tab here. Its old overall raster lost the
     # negative-X vertices; recreate that simple plaque from measured polygons.
     common=native_layer(Image.open(pack/'common/frame_and_overall_plate.png').convert('RGBA'))

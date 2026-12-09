@@ -29,7 +29,8 @@ Download `NBA.2K17.MyTEAM.zip`, choose **Extract All**, and run `2K17 MyTEAM.exe
 - Blacktop assigns the highest-overall incoming card to the highest-overall destination, continuing in descending order.
 - Traditional and Blacktop drafts save automatically, including pending choices, so you can resume them.
 - Optional draft music with Play/Pause, Restart, and a volume slider.
-- Four draft settings: Baller, Default, Budget, and Super Budget. Hover over the setting for odds per choice.
+- Five draft settings: Baller, Default, Budget, Super Budget, and Super Duper Budget. Hover over the setting for odds per choice.
+- Super Duper Budget favors Bronze and Silver, with an Emerald round.
 - Super Budget favors lower tiers and ends with a Sapphire round (98.889% Sapphire, with small chances of Ruby through Pink Diamond).
 - Draft choices show badge-tier counts and Open 3PT ratings, including final Diamond/Amethyst/Sapphire rounds.
 - Integrated Card Studio with editable ratings, tendencies, signatures, shoes, accessories, badges, and hot zones.

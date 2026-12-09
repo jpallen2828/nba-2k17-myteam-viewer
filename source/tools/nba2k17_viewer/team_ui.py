@@ -261,7 +261,7 @@ class TeamWorkspace(QWidget):
             self.custom_toggle.hide()
         if self.is_draft:
             self.odds = QComboBox()
-            for name in ('Baller', 'Default', 'Budget', 'Super Budget'):
+            for name in ('Baller', 'Default', 'Budget', 'Super Budget', 'Super Duper Budget'):
                 self.odds.addItem(f'{name} Draft', name.lower().replace(' ', '_'))
                 self.odds.setItemData(self.odds.count() - 1, self.mode_tooltip(name.lower().replace(' ', '_')), Qt.ItemDataRole.ToolTipRole)
             self.odds.setCurrentIndex(1)
@@ -509,7 +509,7 @@ class TeamWorkspace(QWidget):
 
     @staticmethod
     def odds_tooltip(mode):
-        font_size = 14 if mode == 'super_budget' else 19.5
+        font_size = 14 if mode in ('super_budget', 'super_duper_budget') else 19.5
         mode_name = mode.replace('_', ' ').title()
         lines = [f'<div style="font-size:{font_size}px; font-weight:700;"><b>{mode_name} Draft — odds per choice</b><table cellpadding="3"><tr><th align="left">Tier</th><th>Starter</th><th>Bench</th><th>Deep bench</th></tr>']
         tables = [dict(draft_odds(mode, role)) for role in ('starter', 'backup', 'bench')]

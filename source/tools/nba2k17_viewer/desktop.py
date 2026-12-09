@@ -98,6 +98,17 @@ def app_icon():
     return QIcon(str(Path(__file__).resolve().parent / 'assets/myteam17.ico'))
 
 
+class CustomCardSortItem(QTableWidgetItem):
+    """Sort by the underlying value while keeping the visible label or editor."""
+
+    def __init__(self, key, label=''):
+        super().__init__(label)
+        self.sort_key = key
+
+    def __lt__(self, other):
+        return self.sort_key < other.sort_key
+
+
 class CustomCardSelectionDelegate(QStyledItemDelegate):
     """Use the whole name/OVR/status cell as the card's checkbox target."""
 
@@ -860,10 +871,10 @@ class ViewerWindow(QMainWindow):
         dialog.setWindowTitle('Manage custom cards')
         dialog.resize(1020, 560)
         layout = QVBoxLayout(dialog)
-        layout.addWidget(QLabel('Click a card name, OVR, or status to select it. Team and year changes save automatically.'))
+        layout.addWidget(QLabel('Click Name, OVR, Team, or Year to sort. Click a card name, OVR, or status to select it. Team and year changes save automatically.'))
         table = QTableWidget(0, 5)
         table.setObjectName('customCardTable')
-        table.setHorizontalHeaderLabels(['Select card', 'OVR', 'Status', 'Team', 'Year'])
+        table.setHorizontalHeaderLabels(['Name', 'OVR', 'Status', 'Team', 'Year'])
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         selection_delegate = CustomCardSelectionDelegate(table)
@@ -886,6 +897,25 @@ class ViewerWindow(QMainWindow):
         notice.setObjectName('customCardActionResult')
         layout.addWidget(notice)
         action_buttons = {}
+        header = table.horizontalHeader()
+        header.setSectionsClickable(True)
+        sort_column = None
+        sort_order = Qt.SortOrder.AscendingOrder
+
+        def sort_cards(column):
+            nonlocal sort_column, sort_order
+            if column not in (0, 1, 3, 4):
+                return
+            if column == sort_column and sort_order == Qt.SortOrder.AscendingOrder:
+                sort_order = Qt.SortOrder.DescendingOrder
+            else:
+                sort_order = Qt.SortOrder.AscendingOrder
+            sort_column = column
+            table.sortItems(column, sort_order)
+            header.setSortIndicatorShown(True)
+
+        header.sectionClicked.connect(sort_cards)
+
         def selected_rows():
             return [row for row in range(table.rowCount())
                     if table.item(row, 0) is not None and
@@ -901,13 +931,14 @@ class ViewerWindow(QMainWindow):
             name = ' · '.join(str(value) for value in (card['name'], card.get('year')) if value)
             item.setText(name)
             item.setToolTip('\n'.join(str(value) for value in (name, card.get('collection'), card['id']) if value))
-        def change_year(editor, card, item):
+        def change_year(editor, card, item, sort_item):
             try:
                 year = parse_year(editor.text())
-                if year == parse_year(card.get('year')):
+                if year == sort_item.sort_key or (year is None and not card.get('year')):
                     return
                 set_years(self.path, {card['id']: year})
                 card['year'] = year
+                sort_item.sort_key = year if year is not None else -1
                 editor.setText(str(year) if year is not None else '')
                 update_card_label(item, card)
                 changed[0] = True
@@ -915,13 +946,14 @@ class ViewerWindow(QMainWindow):
             except Exception as exc:
                 editor.setText(str(card['year']) if card.get('year') is not None else '')
                 QMessageBox.warning(dialog, 'Custom card year', str(exc))
-        def change_team(combo, card):
+        def change_team(combo, card, sort_item):
             team = combo.currentData()
             if not team or team == card.get('team'):
                 return
             try:
                 set_teams(self.path, {card['id']: team})
                 card['team'] = team
+                sort_item.sort_key = team.casefold()
                 changed[0] = True
                 notice.setText(f"Saved: {card['name']} — {team}")
             except Exception as exc:
@@ -936,30 +968,43 @@ class ViewerWindow(QMainWindow):
             table.blockSignals(True)
             table.setRowCount(len(entries))
             for row, card in enumerate(entries):
-                item = QTableWidgetItem()
+                item = CustomCardSortItem(card['name'].casefold())
                 update_card_label(item, card)
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Unchecked)
                 item.setData(Qt.ItemDataRole.UserRole, card['id'])
                 table.setItem(row, 0, item)
-                for column, value in ((1, str(card['overall'])), (2, 'Disabled' if card['disabled'] else 'Enabled')):
-                    cell = QTableWidgetItem(value)
+                overall = card['overall']
+                for column, cell in (
+                    (1, CustomCardSortItem(int(overall) if overall is not None else -1, str(overall))),
+                    (2, QTableWidgetItem('Disabled' if card['disabled'] else 'Enabled')),
+                ):
                     cell.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
                     table.setItem(row, column, cell)
+                team_sort = CustomCardSortItem((card.get('team') or '').casefold())
+                table.setItem(row, 3, team_sort)
                 combo = QComboBox()
                 if not card.get('team'):
                     combo.addItem('Choose team…', '')
                 for team in teams:
                     combo.addItem(team, team)
                 combo.setCurrentIndex(max(0, combo.findData(card.get('team') or '')))
-                combo.currentIndexChanged.connect(lambda index, c=combo, entry=card: change_team(c, entry))
+                combo.currentIndexChanged.connect(lambda index, c=combo, entry=card, s=team_sort: change_team(c, entry, s))
                 table.setCellWidget(row, 3, combo)
                 year_editor = QLineEdit(str(card['year']) if card.get('year') is not None else '')
                 year_editor.setObjectName('customCardYear')
                 year_editor.setPlaceholderText('Year')
                 year_editor.setToolTip('Enter a four-digit year, or leave blank to clear it. Press Enter or leave this field to save.')
-                year_editor.editingFinished.connect(lambda e=year_editor, entry=card, i=item: change_year(e, entry, i))
+                try:
+                    year = parse_year(card.get('year'))
+                except ValueError:
+                    year = None
+                year_sort = CustomCardSortItem(year if year is not None else -1)
+                table.setItem(row, 4, year_sort)
+                year_editor.editingFinished.connect(lambda e=year_editor, entry=card, i=item, s=year_sort: change_year(e, entry, i, s))
                 table.setCellWidget(row, 4, year_editor)
+            if sort_column is not None:
+                table.sortItems(sort_column, sort_order)
             table.blockSignals(False)
             update_selection()
         changed = [False]

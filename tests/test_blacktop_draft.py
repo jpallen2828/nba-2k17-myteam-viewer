@@ -26,7 +26,7 @@ def test_role_boundaries(primary,secondary,roles):
     assert {role for role in ('guard','wing','big') if eligible_role(row,role)}==roles
 
 
-@pytest.mark.parametrize('mode',['baller','default','budget','super_budget'])
+@pytest.mark.parametrize('mode',['baller','default','budget','super_budget','super_duper_budget'])
 @pytest.mark.parametrize('size',[1,2,3,4,5])
 def test_all_sizes_and_odds_have_valid_complete_drafts_and_resume(rows,size,mode):
     s=BlacktopDraftSession(rows,random.Random(2017));s.configure(size=size);s.mode=mode

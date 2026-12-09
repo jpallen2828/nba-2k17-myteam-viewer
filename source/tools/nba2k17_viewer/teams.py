@@ -17,12 +17,17 @@ ODDS = {
     'budget': {'starter': (.001, .002, .097, .40, .40, .10), 'backup': (.0005, .001, .0185, .15, .60, .23), 'bench': (.000005, .00001, .000095, .001, .15, .84889)},
 }
 POSITION_KEYS = tuple(f'{role}|{pos}' for pos in POSITIONS for role in ('starter', 'backup'))
-DRAFT_MODES = (*ODDS, 'super_budget')
+DRAFT_MODES = (*ODDS, 'super_budget', 'super_duper_budget')
 # Exact percentages keep even the rarest draw reachable and preserve equal splits.
 SUPER_BUDGET_PERCENTAGES = {
     'starter': ('0.0000001', '0.00001', '0.0001', '0.01', '1', '15', '25', '25', '20', '0.001'),
     'backup': ('0.000000001', '0.0000001', '0.00001', '0.001', '0.1', '5', '15', '45', '30', '0.00001'),
     'bench': ('0.000000000001', '0.0000000001', '0.00000001', '0.000001', '0.0001', '0.001', '1', '2', '97', '0.00000001'),
+}
+SUPER_DUPER_BUDGET_PERCENTAGES = {
+    'starter': ('0.00000001', '0.000001', '0.00001', '0.001', '0.1', '5', '15', '45', '34.89888899', '0.0001'),
+    'backup': ('0.0000000001', '0.00000001', '0.000001', '0.0001', '0.01', '0.5', '5', '30', '64.4898979899', '0.000001'),
+    'bench': ('0.0000000000001', '0.00000000001', '0.000000001', '0.0000001', '0.00001', '0.0001', '0.1', '0.2', '99.6998898979899', '0.000000001'),
 }
 
 
@@ -46,7 +51,7 @@ def percentage_text(chance):
 
 
 def bonus_round_name(mode):
-    return {'budget': 'Amethyst', 'super_budget': 'Sapphire'}.get(mode, 'Diamond')
+    return {'budget': 'Amethyst', 'super_budget': 'Sapphire', 'super_duper_budget': 'Emerald'}.get(mode, 'Diamond')
 DRAFT_KEYS = POSITION_KEYS + ('bench|1', 'bench|2', 'bonus')
 LINEUP_KEYS = tuple(f'{role}|{pos}' for role in ('starter', 'backup') for pos in POSITIONS) + DRAFT_KEYS[10:]
 
@@ -55,6 +60,8 @@ def player_key(row):
     return ''.join(c for c in unicodedata.normalize('NFKD', name).casefold() if c.isalnum())
 
 def draft_odds(mode, role):
+    if mode == 'super_duper_budget':
+        return [(tier, Fraction(value) / 100) for tier, value in zip(TIERS, SUPER_DUPER_BUDGET_PERCENTAGES[role])]
     if mode == 'super_budget':
         return super_budget_odds(role)
     result = {}
@@ -99,6 +106,8 @@ def draft_odds(mode, role):
     return list(result.items())
 
 def bonus_odds(mode):
+    if mode == 'super_duper_budget':
+        return list(zip(TIERS[:6], (Fraction(value) / 100 for value in ('0.0001', '0.001', '0.01', '0.1', '1', '98.8889'))))
     if mode == 'super_budget':
         return list(zip(TIERS[:5], (Fraction(value) / 100 for value in ('0.001', '0.01', '0.1', '1', '98.889'))))
     if mode == 'budget':

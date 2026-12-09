@@ -33,13 +33,14 @@ def team_layer(path, *, fit=False):
     """
     logo=Image.open(path).convert('RGBA')
     if fit:
-        # Keep the complete supplied emblem inside the sloped team panel.
+        # Center supplied emblems at a similar scale to native team logos;
+        # the panel naturally crops their edges.
         bounds=logo.getbbox()
         if bounds:
             logo=logo.crop(bounds)
-            logo.thumbnail((130,125),Image.Resampling.LANCZOS)
+            logo.thumbnail((200,200),Image.Resampling.LANCZOS)
             image=Image.new('RGBA',CANVAS)
-            image.alpha_composite(logo,(493+(130-logo.width)//2,512+(125-logo.height)//2))
+            image.alpha_composite(logo,(558-logo.width//2,562-logo.height//2))
             return clip_layer(image,TEAM_PANEL)
     if logo.width!=logo.height:
         square=Image.new('RGBA',(max(logo.size),max(logo.size)))

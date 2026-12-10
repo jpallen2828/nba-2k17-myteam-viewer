@@ -1,7 +1,7 @@
-# NBA 2K17 MyTEAM v1.8.1
+# NBA 2K17 MyTEAM v1.8.2
 
 - Adds FIBA and ABA to Card Studio's team logo choices.
-- Enlarges and centers those logos so they fill the card's logo panel.
+- Adjusts the FIBA logo so its full name is visible in the card's logo panel.
 - Removes the redundant Logo set control; all available logos are in the Team logo list.
 - Includes the Super Duper Budget draft mode and the latest card archive.
 

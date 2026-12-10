@@ -25,7 +25,7 @@ def native_layer(image):
     return image.transform(CANVAS,Image.Transform.AFFINE,(1/sx,0,-dx/sx,0,1/sy,-dy/sy),Image.Resampling.BICUBIC)
 
 
-def team_layer(path, *, fit=False):
+def team_layer(path, *, fit=False, fit_size=200, fit_center_x=558):
     """Crop the native square logo into the panel, retaining circular proportions.
 
     The game's UVs clip a square logo; stretching its corners to the panel would
@@ -38,9 +38,9 @@ def team_layer(path, *, fit=False):
         bounds=logo.getbbox()
         if bounds:
             logo=logo.crop(bounds)
-            logo.thumbnail((200,200),Image.Resampling.LANCZOS)
+            logo.thumbnail((fit_size,fit_size),Image.Resampling.LANCZOS)
             image=Image.new('RGBA',CANVAS)
-            image.alpha_composite(logo,(558-logo.width//2,562-logo.height//2))
+            image.alpha_composite(logo,(fit_center_x-logo.width//2,562-logo.height//2))
             return clip_layer(image,TEAM_PANEL)
     if logo.width!=logo.height:
         square=Image.new('RGBA',(max(logo.size),max(logo.size)))

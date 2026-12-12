@@ -52,7 +52,7 @@ def render_card(pack:Path,spec:dict,*,return_layers=False):
     logo_id=spec.get('team_logo','logo029')
     logo=next((r for r in assets['logos'] if logo_id==r['id'] or logo_id in r['aliases']),None)
     if logo_id and not logo:raise ValueError('Unknown team logo: '+str(logo_id))
-    if logo:
+    if logo and logo['id']!='aba-user-supplied':
         key=logo['id'].removesuffix('-user-supplied')
         sizes={'fiba':165,'aba-the-floridians':148,'aba-utah-stars':154,
                'aba-pittsburgh-condors':172,'aba-spirits-of-st-louis':166,
@@ -92,7 +92,13 @@ def render_card(pack:Path,spec:dict,*,return_layers=False):
     if spec.get('dynamic_duo',False) and spec.get('theme')!='Free Agent':component(next(r for r in assets['icons'] if r['name']=='Dynamic Duo'),'duo')
     theme=spec.get('theme','Current')
     if theme=='Free Agent':component(next(r for r in assets['icons'] if r['name']=='Free Agent'),'free_agent')
-    elif theme and theme!='ABA':  # ABA is a collection without a separate promotion badge.
+    elif theme=='ABA':
+        league=next(r for r in assets['logos'] if r['id']=='aba-user-supplied')
+        badge=fit_asset(pack/league['file'],(188,188))
+        layer=Image.new('RGBA',CANVAS)
+        layer.alpha_composite(badge,(155-badge.width//2,545-badge.height//2))
+        add('promotion',layer)
+    elif theme:
         promo=next((r for r in assets['promotions'] if r['name']==theme),None)
         if not promo:raise ValueError('Unknown promotion: '+theme)
         component(promo,'promotion','crop_bbox')

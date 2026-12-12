@@ -44,7 +44,7 @@ def current_logo_options(assets):
     Indiana, and Utah); the full name breaks ties such as the Los Angeles teams.
     """
     rows = [row for row in assets['logos']
-            if row['default_selectable'] and logo_category(row) == 'Current']
+            if row['id'] != 'aba-user-supplied' and row['default_selectable'] and logo_category(row) == 'Current']
     return sorted(rows, key=lambda row: (row['name'] in EXTRA_LOGOS, row['name'].casefold()))
 
 

@@ -93,12 +93,13 @@ def run_smoke(window,report,check_background=False):
         result['promotions_alphabetical']=True
         assert not hasattr(window, 'logo_category')
         logo_names=[window.logo.itemText(i) for i in range(1,window.logo.count())]
-        assert len(logo_names)==46 and len(set(logo_names))==46
+        assert len(logo_names)==45 and len(set(logo_names))==45
+        assert 'ABA' not in logo_names and 'ABA' in promotion_names
         assert 'Charlotte Hornets' in logo_names[:-3]
         assert 'Seattle SuperSonics' in logo_names[:-3]
         assert logo_names[:-3]==sorted(logo_names[:-3],key=str.casefold)
         assert logo_names[-3:]==['Eastern Conference','Team USA','Western Conference']
-        for name in [*logo_names[-3:], 'USA Basketball', 'Dream Team', 'FIBA', 'ABA']:
+        for name in [*logo_names[-3:], 'USA Basketball', 'Dream Team', 'FIBA']:
             window.logo.setCurrentIndex(window.logo.findText(name))
             assert window.doc.spec['team_logo']==window.logo.currentData()
             _,layers=render_card(window.pack,window.doc.render_spec(),return_layers=True)

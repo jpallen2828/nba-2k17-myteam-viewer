@@ -6,7 +6,7 @@ from PySide6.QtGui import QPixmap, QPainter, QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import (QWidget, QFrame, QLabel, QPushButton, QVBoxLayout,
     QHBoxLayout, QGridLayout, QComboBox, QLineEdit, QCheckBox, QScrollArea,
     QFileDialog, QMessageBox, QSizePolicy, QButtonGroup)
-from .teams import TeamSession, POSITIONS, DRAFT_KEYS, POSITION_KEYS, draft_odds, bonus_odds, bonus_round_name, percentage_text
+from .teams import TeamSession, POSITIONS, DRAFT_KEYS, POSITION_KEYS, draft_odds, bonus_odds, bonus_round_name, percentage_text, GEM_MODES, DRAFT_MODES
 from .archive_repository import project_root
 from .presentation import TIER_COLORS, BADGE_COLORS, section_values
 from nba2k17_catalog import tier_rank
@@ -269,6 +269,11 @@ class TeamWorkspace(QWidget):
             self.odds.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips, True)
             self.odds.currentIndexChanged.connect(self.change_mode)
             toolbar.addWidget(self.odds)
+            if kind == 'draft':
+                self.last_modes = {False:'default', True:next(iter(GEM_MODES))}
+                self.gem_toggle = QPushButton('Switch to gem drafts')
+                self.gem_toggle.clicked.connect(self.switch_drafts)
+                toolbar.addWidget(self.gem_toggle)
         toolbar.addStretch()
         self.reset_button = QPushButton('Generate another' if kind == 'random' else 'Start over' if self.is_draft else 'Clear team')
         self.reset_button.clicked.connect(self.reset)
@@ -503,12 +508,43 @@ class TeamWorkspace(QWidget):
         self.filter_cards()
         self.save_automatically()
 
+    def switch_drafts(self):
+        gems = self.session.mode in GEM_MODES
+        self.last_modes[gems] = self.session.mode
+        self.session.mode = self.last_modes[not gems]
+        self.refresh()
+
+    def sync_draft_modes(self):
+        s = self.session
+        gems = s.mode in GEM_MODES
+        self.gem_toggle.setText('Switch to normal drafts' if gems else 'Switch to gem drafts')
+        self.gem_toggle.setEnabled(not (s.selected or s.pending))
+        if self.odds.currentData() != s.mode:
+            self.odds.blockSignals(True)
+            if self.odds.findData(s.mode) < 0:
+                self.odds.clear()
+                for mode in (GEM_MODES if gems else DRAFT_MODES):
+                    name = GEM_MODES.get(mode,mode.replace('_',' ').title())
+                    self.odds.addItem(name+' Draft',mode)
+                    self.odds.setItemData(self.odds.count()-1,self.mode_tooltip(mode),Qt.ItemDataRole.ToolTipRole)
+            self.odds.setCurrentIndex(self.odds.findData(s.mode))
+            self.odds.blockSignals(False)
+
     def change_mode(self):
         self.session.mode = self.odds.currentData()
         self.refresh()
 
     @staticmethod
     def odds_tooltip(mode):
+        if mode in GEM_MODES:
+            tier=GEM_MODES[mode]
+            metric='total attributes' if tier=='Pink Diamond' else 'OVR'
+            deep='bottom 25% of Bronze' if tier=='Bronze' else draft_odds(mode,'bench')[0][0]
+            bonus='upper half of Pink Diamond by total attributes' if tier=='Pink Diamond' else ' · '.join(
+                f'{t} {percentage_text(w)}' for t,w in bonus_odds(mode))
+            return (f'<b>{tier} Draft</b><br>Starters: upper half by {metric} at each position'
+                    f'<br>Bench: lower half by {metric} at each position<br>Deep bench: {deep}'
+                    f'<br>Bonus per choice: {bonus}<br>Up to five choices. Players cannot repeat.')
         font_size = 14 if mode in ('super_budget', 'super_duper_budget') else 19.5
         mode_name = mode.replace('_', ' ').title()
         lines = [f'<div style="font-size:{font_size}px; font-weight:700;"><b>{mode_name} Draft — odds per choice</b><table cellpadding="3"><tr><th align="left">Tier</th><th>Starter</th><th>Bench</th><th>Deep bench</th></tr>']
@@ -536,6 +572,7 @@ class TeamWorkspace(QWidget):
         if self.kind == 'random' and not lineup:
             self.notice.setVisible(True)
         if self.kind == 'draft':
+            self.sync_draft_modes()
             self.show_odds()
             progress = bool(self.session.selected or self.session.pending)
             self.odds.setEnabled(not progress); self.custom_toggle.setEnabled(not self.session.pending)
@@ -592,7 +629,7 @@ class TeamWorkspace(QWidget):
         outer.addLayout(song_heading)
         if key != 'bonus':
             heading = QLabel('Choose your ' + (self.session.slot_label(key) if self.kind == 'blacktop' else slot_label(key))); heading.setObjectName('detailName'); outer.addWidget(heading)
-            hint = QLabel('Five independently rolled choices. Press Esc to view your team; resume this pack to return to the same players.')
+            hint = QLabel(f'{len(cards)} choices. Press Esc to view your team; resume this pack to return to the same players.')
             hint.setObjectName('muted'); hint.setWordWrap(True); outer.addWidget(hint)
         if key == 'bonus':
             if self.kind == 'blacktop':

@@ -18,6 +18,26 @@ ODDS = {
 }
 POSITION_KEYS = tuple(f'{role}|{pos}' for pos in POSITIONS for role in ('starter', 'backup'))
 DRAFT_MODES = (*ODDS, 'super_budget', 'super_duper_budget')
+GEM_LADDER = ('Bronze', 'Silver', 'Gold', 'Emerald', 'Sapphire', 'Ruby',
+              'Amethyst', 'Onyx', 'Diamond', 'Pink Diamond')
+GEM_MODES = {'gem_' + tier.lower().replace(' ', '_'): tier for tier in reversed(GEM_LADDER)}
+
+def gem_index(mode):
+    return GEM_LADDER.index(GEM_MODES[mode])
+
+def gem_candidates(rows, tier, role, pos):
+    cards = [r for r in rows if r['tier'] == tier and r['position'] in POSITIONS
+             and (pos is None or r['position'] == pos)]
+    if role == 'all':
+        return cards
+    def rank(row):
+        score = row['attribute_total'] if tier == 'Pink Diamond' else row['overall']
+        return score or 0, str(row['source_card_id'])
+    cards.sort(key=rank)
+    if role == 'bench':
+        return cards[:max(1, len(cards)//4)]
+    split = len(cards)//2
+    return cards[split:] if role == 'starter' else cards[:split]
 # Exact percentages keep even the rarest draw reachable and preserve equal splits.
 SUPER_BUDGET_PERCENTAGES = {
     'starter': ('0.0000001', '0.00001', '0.0001', '0.01', '1', '15', '25', '25', '20', '0.001'),
@@ -51,6 +71,8 @@ def percentage_text(chance):
 
 
 def bonus_round_name(mode):
+    if mode in GEM_MODES:
+        return bonus_odds(mode)[0][0]
     return {'budget': 'Amethyst', 'super_budget': 'Sapphire', 'super_duper_budget': 'Emerald'}.get(mode, 'Diamond')
 DRAFT_KEYS = POSITION_KEYS + ('bench|1', 'bench|2', 'bonus')
 LINEUP_KEYS = tuple(f'{role}|{pos}' for role in ('starter', 'backup') for pos in POSITIONS) + DRAFT_KEYS[10:]
@@ -60,6 +82,11 @@ def player_key(row):
     return ''.join(c for c in unicodedata.normalize('NFKD', name).casefold() if c.isalnum())
 
 def draft_odds(mode, role):
+    if mode in GEM_MODES:
+        tier = GEM_MODES[mode]
+        if role == 'bench' and tier != 'Bronze':
+            tier = GEM_LADDER[gem_index(mode)-1]
+        return [(tier, Fraction(1))]
     if mode == 'super_duper_budget':
         return [(tier, Fraction(value) / 100) for tier, value in zip(TIERS, SUPER_DUPER_BUDGET_PERCENTAGES[role])]
     if mode == 'super_budget':
@@ -106,6 +133,10 @@ def draft_odds(mode, role):
     return list(result.items())
 
 def bonus_odds(mode):
+    if mode in GEM_MODES:
+        higher = GEM_LADDER[gem_index(mode)+1:gem_index(mode)+4] or ('Pink Diamond',)
+        weights = {1:(1000,), 2:(990,10), 3:(989,10,1)}[len(higher)]
+        return [(t, Fraction(w,1000)) for t,w in zip(higher,weights)]
     if mode == 'super_duper_budget':
         return list(zip(TIERS[:6], (Fraction(value) / 100 for value in ('0.0001', '0.001', '0.01', '0.1', '1', '98.8889'))))
     if mode == 'super_budget':
@@ -187,6 +218,38 @@ class TeamSession:
             raise ValueError('Choose the first 12 players before the bonus round')
         used = {player_key(self.rows[cid]) for cid in self.selected.values()}
         choices = []
+        if self.mode in GEM_MODES:
+            role, pos = key.split('|') if key in POSITION_KEYS else (key.split('|')[0], None)
+            table = bonus_odds(self.mode) if key == 'bonus' else draft_odds(self.mode, role)
+            if role == 'bonus':
+                role = 'starter' if GEM_MODES[self.mode] == 'Pink Diamond' else 'all'
+            elif role == 'bench' and GEM_MODES[self.mode] != 'Bronze':
+                role = 'all'
+            rows = self.pool()
+            groups = {t: gem_candidates(rows, t, role, pos) for t,_ in table}
+            # A player can have multiple versions spanning both halves.
+            # Reserve the only remaining player for any other unfilled slot.
+            if key in POSITION_KEYS:
+                tier = GEM_MODES[self.mode]
+                for other in POSITION_KEYS:
+                    if other == key or other in self.selected:
+                        continue
+                    candidates = gem_candidates(rows, tier, *other.split('|'))
+                    remaining_names = {player_key(r) for r in candidates} - used
+                    if len(remaining_names) == 1:
+                        groups[tier] = [r for r in groups[tier] if player_key(r) not in remaining_names]
+            for _ in range(5):
+                available = {t:[r for r in group if player_key(r) not in used] for t,group in groups.items()}
+                remaining = [(t,w) for t,w in table if available[t]]
+                if not remaining:
+                    break
+                card = self.rng.choice(available[roll(remaining,self.rng)])
+                choices.append(str(card['source_card_id']))
+                used.add(player_key(card))
+            if not choices:
+                raise ValueError('No eligible cards remain in this gem pool. Try including custom cards.')
+            self.pending, self.options = key, choices
+            return [self.rows[cid] for cid in choices]
         for index in range(5):
             if key == 'bonus':
                 table = bonus_odds(self.mode)
@@ -230,7 +293,7 @@ class TeamSession:
         obj = cls(rows, data.get('kind'))
         obj.mode = data.get('mode', 'default')
         obj.include_custom = data.get('include_custom', True)
-        if obj.mode not in DRAFT_MODES or type(obj.include_custom) is not bool:
+        if not (obj.mode in DRAFT_MODES or (obj.kind == 'draft' and obj.mode in GEM_MODES)) or type(obj.include_custom) is not bool:
             raise ValueError('Invalid draft settings')
         obj.selected, obj.custom = data.get('selected', {}), data.get('custom', [])
         obj.pending, obj.options = data.get('pending'), data.get('options', [])

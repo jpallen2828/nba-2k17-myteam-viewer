@@ -307,6 +307,8 @@ class ArchiveRepository:
                "jersey_number": identity.get('jersey_number'),
                "estimated_badges": bool(card['badge_estimation']),
                "image_path": image_path, "missing_domains": card["missing_domains"]}
+        if row['tier'] == 'Pink Diamond':
+            row['attribute_total'] = sum(v for v in card['attributes']['values'].values() if type(v) in (int, float))
         row['custom_card'] = 'yes' if str(card_id).startswith('custom-') else 'no'
         row["search"] = search_key(" ".join(str(row.get(k) or "") for k in (
             "name", "source_card_id", "team", "theme", "collection", "year")))

@@ -18,7 +18,7 @@ import zlib
 from .archive_repository import ArchiveRepository, project_root
 from .custom_import import data_root
 
-VERSION = 1
+VERSION = 2
 
 
 def stamp(path):

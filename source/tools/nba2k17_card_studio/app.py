@@ -93,7 +93,7 @@ def run_smoke(window,report,check_background=False):
         result['promotions_alphabetical']=True
         assert not hasattr(window, 'logo_category')
         logo_names=[window.logo.itemText(i) for i in range(1,window.logo.count())]
-        assert len(logo_names)==38 and len(set(logo_names))==38
+        assert len(logo_names)==46 and len(set(logo_names))==46
         assert 'Charlotte Hornets' in logo_names[:-3]
         assert 'Seattle SuperSonics' in logo_names[:-3]
         assert logo_names[:-3]==sorted(logo_names[:-3],key=str.casefold)

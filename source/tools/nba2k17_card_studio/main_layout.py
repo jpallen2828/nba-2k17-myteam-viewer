@@ -49,7 +49,7 @@ def current_logo_options(assets):
 
 
 def promotion_options(assets):
-    names={row['name'] for row in assets['promotions']} | {'Free Agent'}
+    names={row['name'] for row in assets['promotions']} | {'Free Agent','ABA'}
     return [('No promotion logo','')] + [(name,name) for name in sorted(names,key=str.casefold)]
 
 

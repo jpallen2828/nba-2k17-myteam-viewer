@@ -53,9 +53,13 @@ def render_card(pack:Path,spec:dict,*,return_layers=False):
     logo=next((r for r in assets['logos'] if logo_id==r['id'] or logo_id in r['aliases']),None)
     if logo_id and not logo:raise ValueError('Unknown team logo: '+str(logo_id))
     if logo:
-        is_fiba=logo['id']=='fiba-user-supplied'
-        add('team_logo',team_layer(pack/logo['file'],fit=is_fiba or logo['id']=='aba-user-supplied',
-                                   fit_size=165 if is_fiba else 200,fit_center_x=554 if is_fiba else 558))
+        key=logo['id'].removesuffix('-user-supplied')
+        sizes={'fiba':165,'aba-the-floridians':148,'aba-utah-stars':154,
+               'aba-pittsburgh-condors':172,'aba-spirits-of-st-louis':166,
+               'aba-memphis-sounds':172,'aba-san-diego-sails':176,
+               'aba-kentucky-colonels':158,'aba-virginia-squires':174}
+        add('team_logo',team_layer(pack/logo['file'],fit=key!=logo['id'],
+                                   fit_size=sizes.get(key,200),fit_center_x=554 if key=='fiba' else 558))
     # Keep only the native position tab here. Its old overall raster lost the
     # negative-X vertices; recreate that simple plaque from measured polygons.
     common=native_layer(Image.open(pack/'common/frame_and_overall_plate.png').convert('RGBA'))
@@ -88,7 +92,7 @@ def render_card(pack:Path,spec:dict,*,return_layers=False):
     if spec.get('dynamic_duo',False) and spec.get('theme')!='Free Agent':component(next(r for r in assets['icons'] if r['name']=='Dynamic Duo'),'duo')
     theme=spec.get('theme','Current')
     if theme=='Free Agent':component(next(r for r in assets['icons'] if r['name']=='Free Agent'),'free_agent')
-    elif theme:
+    elif theme and theme!='ABA':  # ABA is a collection without a separate promotion badge.
         promo=next((r for r in assets['promotions'] if r['name']==theme),None)
         if not promo:raise ValueError('Unknown promotion: '+theme)
         component(promo,'promotion','crop_bbox')
